@@ -296,38 +296,6 @@ export async function getSubscriptionCheckoutUrl(
   return directUrl;
 }
 
-/*
-  const products = await getKiwifyProducts();
-
-  const targetType: KiwifyProductType =
-    billingCycle === 'annual' ? 'subscription_annual' : 'subscription_monthly';
-
-  // 1. Busca produto com tipo exato
-  let product = products.find(
-    p => p.product_type === targetType && p.plan_code === planCode
-  );
-
-  // 2. Fallback: produto legado 'subscription' (banco ainda não migrado)
-  if (!product) {
-    product = products.find(
-      p => p.product_type === 'subscription' && p.plan_code === planCode
-    );
-  }
-
-  if (!product || product.checkout_url === '#') return '#';
-
-  let url = appendTrackingParam(product.checkout_url, tenantId);
-
-  // Aplica cupom automaticamente nos planos anuais
-  if (billingCycle === 'annual') {
-    const coupon = ANNUAL_COUPONS[planCode];
-    if (coupon) url = appendCouponParam(url, coupon);
-  }
-
-  return url;
-}
-*/
-
 /**
  * Retorna a URL de checkout para um pacote de créditos.
  * Créditos sempre permitem parcelamento.
