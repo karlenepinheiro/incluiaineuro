@@ -284,6 +284,19 @@ export async function getSubscriptionCheckoutUrl(
   tenantId: string,
   billingCycle: 'monthly' | 'annual' = 'monthly'
 ): Promise<string> {
+  // Os quatro planos têm checkouts oficiais distintos. Não depender de
+  // configurações legadas da landing que podem apontar o anual para o mensal.
+  const officialCheckout: Record<'PRO' | 'MASTER', Record<'monthly' | 'annual', string>> = {
+    PRO: { monthly: OFFICIAL_LINKS.pro_monthly, annual: OFFICIAL_LINKS.pro_annual },
+    MASTER: { monthly: OFFICIAL_LINKS.master_monthly, annual: OFFICIAL_LINKS.master_annual },
+  };
+  const officialUrl = officialCheckout[planCode][billingCycle];
+  let directUrl = appendTrackingParam(officialUrl, tenantId);
+  if (billingCycle === 'annual') directUrl = appendCouponParam(directUrl, ANNUAL_COUPONS[planCode]);
+  return directUrl;
+}
+
+/*
   const products = await getKiwifyProducts();
 
   const targetType: KiwifyProductType =
@@ -313,6 +326,7 @@ export async function getSubscriptionCheckoutUrl(
 
   return url;
 }
+*/
 
 /**
  * Retorna a URL de checkout para um pacote de créditos.
