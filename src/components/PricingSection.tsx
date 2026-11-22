@@ -401,7 +401,7 @@ export const PricingSection: React.FC<Props> = ({
                 {plan.id !== 'free' && billingCycle === 'annual' && (
                   <div style={{ marginBottom: 4 }}>
                     <span style={{ fontSize: 14, color: T.muted, textDecoration: 'line-through', fontWeight: 500 }}>
-                      R$ {plan.discountPrice}/mês
+                      R$ {plan.fullPrice}/mês
                     </span>
                   </div>
                 )}
@@ -444,7 +444,7 @@ export const PricingSection: React.FC<Props> = ({
                 }}>
                   <CheckCircle size={14} color={T.petrol} aria-hidden="true" />
                   <span style={{ fontSize: 13, fontWeight: 700, color: T.petrol }}>
-                    Desconto anual aplicado automaticamente
+                    Cupom anual incluído no checkout
                   </span>
                 </div>
               )}
