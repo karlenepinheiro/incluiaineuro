@@ -13,7 +13,7 @@
  *   • Modo Gemini API → usa APENAS apiKey (sem project/location).
  *
  * Variáveis de ambiente necessárias (Vercel → Settings → Environment Variables):
- *   VITE_GEMINI_API_KEY            — chave Gemini API (obrigatória)
+ *   GEMINI_API_KEY            — chave Gemini API (obrigatória)
  *   VITE_GOOGLE_PROJECT_ID         — ID do projeto GCP (opcional; ativa modo Vertex AI)
  *   VITE_GOOGLE_LOCATION           — região Vertex AI (padrão: us-central1)
  *   GOOGLE_APPLICATION_CREDENTIALS_JSON — JSON da service account GCP (opcional; necessário para Vertex AI)
@@ -21,6 +21,7 @@
 
 // Forçando novo build v2
 import { GoogleGenAI } from '@google/genai';
+import { createClient } from '@supabase/supabase-js';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 
@@ -56,7 +57,7 @@ function classifyError(e: unknown): string {
   if (status === 400) return `[BAD_REQUEST 400] Prompt rejeitado pela política de segurança do Imagen. Reformule a descrição.`;
   if (status === 503 || status === 504) return `[SERVICE_UNAVAILABLE ${status}] Serviço Imagen temporariamente indisponível. Tente novamente em instantes.`;
   if (msg.includes('imageBytes') || msg.includes('sem bytes')) return `Imagen retornou resposta vazia — sem bytes de imagem.`;
-  return msg;
+  return 'Falha no provedor de imagens. Consulte o monitoramento do servidor.';
 }
 
 function isRetryableError(e: unknown): boolean {
@@ -79,11 +80,26 @@ export default async function handler(req: any, res: any) {
     res.setHeader('Access-Control-Allow-Origin', 'https://incluiai.app.br');
   }
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Vary', 'Origin');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  // O CORS não autentica usuários. Valide o JWT com o Supabase antes de usar a API paga.
+  const token = typeof req.headers.authorization === 'string' ? req.headers.authorization.match(/^Bearer\s+(\S+)$/i)?.[1] : undefined;
+  if (!token) return res.status(401).json({ error: 'Sessão necessária. Faça login novamente.' });
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const supabaseAnon = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnon) return res.status(503).json({ error: 'Autenticação temporariamente indisponível.' });
+  try {
+    const authClient = createClient(supabaseUrl, supabaseAnon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await authClient.auth.getUser(token);
+    if (error || !data.user) return res.status(401).json({ error: 'Sessão inválida. Faça login novamente.' });
+  } catch {
+    return res.status(503).json({ error: 'Autenticação temporariamente indisponível.' });
+  }
+
 
   // ── Valida corpo da requisição ──────────────────────────────────────────────
   const { prompt } = req.body || {};
@@ -96,12 +112,12 @@ export default async function handler(req: any, res: any) {
   const location           = process.env.VITE_GOOGLE_LOCATION || 'us-central1';
   const serviceAccountJson = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
   // apiKey usado apenas como fallback se não houver service account
-  const apiKey             = process.env.VITE_GEMINI_API_KEY;
+  const apiKey             = process.env.GEMINI_API_KEY;
 
   if (!serviceAccountJson && !apiKey) {
     console.error('[generate-image] ✗ Nenhuma credencial configurada');
     return res.status(500).json({
-      error: 'CONFIG: Adicione GOOGLE_APPLICATION_CREDENTIALS_JSON (Vertex AI) ou VITE_GEMINI_API_KEY no painel Vercel → Environment Variables.',
+      error: 'CONFIG: Adicione GOOGLE_APPLICATION_CREDENTIALS_JSON (Vertex AI) ou GEMINI_API_KEY no painel Vercel → Environment Variables.',
     });
   }
 
@@ -122,7 +138,7 @@ export default async function handler(req: any, res: any) {
         process.env.GOOGLE_APPLICATION_CREDENTIALS = credPath;
         console.info('[generate-image] ADC: service account JSON escrito em /tmp/gcp-sa.json');
       } catch (parseErr) {
-        console.error('[generate-image] ✗ GOOGLE_APPLICATION_CREDENTIALS_JSON inválido:', parseErr);
+        console.error('[generate-image] ✗ GOOGLE_APPLICATION_CREDENTIALS_JSON inválido');
         return res.status(500).json({
           error: 'CONFIG: GOOGLE_APPLICATION_CREDENTIALS_JSON contém JSON inválido. Verifique o conteúdo colado na Vercel.',
         });
@@ -141,7 +157,7 @@ export default async function handler(req: any, res: any) {
     // Modo Gemini API — usa apenas apiKey, sem project/location
     if (!apiKey) {
       return res.status(500).json({
-        error: 'CONFIG: Adicione VITE_GEMINI_API_KEY (Gemini API) ou VITE_GOOGLE_PROJECT_ID + GOOGLE_APPLICATION_CREDENTIALS_JSON (Vertex AI) na Vercel.',
+        error: 'CONFIG: Adicione GEMINI_API_KEY (Gemini API) ou VITE_GOOGLE_PROJECT_ID + GOOGLE_APPLICATION_CREDENTIALS_JSON (Vertex AI) na Vercel.',
       });
     }
     client = new GoogleGenAI({ apiKey } as any);
@@ -151,7 +167,7 @@ export default async function handler(req: any, res: any) {
   const safePrompt = buildSafePrompt(prompt.trim());
 
   console.info(`[generate-image] projeto=${projectId ?? 'n/a'} | location=${location}`);
-  console.info(`[generate-image] prompt="${safePrompt.slice(0, 120)}..."`);
+  // Não registrar prompts de usuários em logs.
 
   const attemptErrors: string[] = [];
 

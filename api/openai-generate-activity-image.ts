@@ -15,6 +15,8 @@
  *   2. dall-e-3     — fallback amplamente disponível
  */
 
+import { createClient } from '@supabase/supabase-js';
+
 const OPENAI_API_BASE = 'https://api.openai.com/v1';
 
 const ALLOWED_ORIGINS = [
@@ -30,7 +32,7 @@ function setCors(req: any, res: any): void {
     res.setHeader('Access-Control-Allow-Origin', 'https://incluiai.app.br');
   }
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Vary', 'Origin');
 }
 
@@ -40,13 +42,28 @@ function classifyOpenAIError(status: number, message: string): string {
   if (status === 401) return `[AUTH 401] OPENAI_API_KEY inválida ou sem permissão.`;
   if (status === 403) return `[FORBIDDEN 403] Conta sem acesso ao modelo solicitado.`;
   if (status === 500 || status === 503) return `[SERVER_ERROR ${status}] Serviço OpenAI temporariamente indisponível.`;
-  return message || `HTTP ${status}`;
+  return `Falha no provedor OpenAI (HTTP ${status}).`;
 }
 
 export default async function handler(req: any, res: any) {
   setCors(req, res);
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  // O CORS não autentica usuários. Valide o JWT com o Supabase antes de usar a API paga.
+  const token = typeof req.headers.authorization === 'string' ? req.headers.authorization.match(/^Bearer\s+(\S+)$/i)?.[1] : undefined;
+  if (!token) return res.status(401).json({ error: 'Sessão necessária. Faça login novamente.' });
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const supabaseAnon = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnon) return res.status(503).json({ error: 'Autenticação temporariamente indisponível.' });
+  try {
+    const authClient = createClient(supabaseUrl, supabaseAnon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await authClient.auth.getUser(token);
+    if (error || !data.user) return res.status(401).json({ error: 'Sessão inválida. Faça login novamente.' });
+  } catch {
+    return res.status(503).json({ error: 'Autenticação temporariamente indisponível.' });
+  }
+
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
@@ -65,7 +82,7 @@ export default async function handler(req: any, res: any) {
   const startMs = Date.now();
   const errors: string[] = [];
 
-  console.info(`[openai-generate-activity-image] mode=${mode} | prompt="${prompt.slice(0, 100)}..."`);
+  console.info(`[openai-generate-activity-image] mode=${mode}`);
 
   // ── gpt-image-1: melhor para text rendering dentro de imagens ────────────────
   try {

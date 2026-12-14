@@ -2583,6 +2583,24 @@ export async function getCeoAlertsIncidentCenter(): Promise<CeoAlertsIncidentCen
     }
   }
 
+  try {
+    const securityRows = await getOpenProviderSecurityIncidents();
+    sources.push(sourceAvailable('provider_security', 'Auditoria de credenciais de IA'));
+    for (const entry of securityRows) {
+      addIncident(incidents, {
+        id: 'security-' + entry.id, severity: 'critical', category: 'security',
+        title: 'Chave de API comprometida — ' + (entry.target_name ?? 'provedor de IA'),
+        description: entry.description ?? 'Incidente de credencial registrado.',
+        source: 'admin_audit_log', tenant_id: null, email: null,
+        occurred_at: String(entry.after_value?.detected_at ?? entry.created_at),
+        recommended_action: 'Revogar a chave, revisar faturamento, cadastrar nova credencial no servidor e testar.',
+        status: 'open', related_tab: 'logs', details: null,
+      });
+    }
+  } catch (error) {
+    sources.push(sourceUnavailable('provider_security', 'Auditoria de credenciais de IA', error));
+  }
+
   for (const entry of auditRows ?? []) {
     const action = String(entry.action_type ?? '').toLowerCase();
     const isSensitive = /delete|remove|suspend|reactivate|plan|credit|internal|password|coupon|checkout/.test(action);
@@ -3288,6 +3306,14 @@ export interface AdminAuditEntry {
   after_value: Record<string, any> | null;
   description: string | null;
   created_at: string;
+}
+
+// Incidentes de credencial são persistidos na auditoria protegida por RLS.
+export async function getOpenProviderSecurityIncidents(): Promise<AdminAuditEntry[]> {
+  const { data, error } = await supabase.from('admin_audit_log').select('*')
+    .eq('action_type', 'security_api_key_leak').order('created_at', { ascending: false }).limit(50);
+  if (error) throw error;
+  return ((data ?? []) as AdminAuditEntry[]).filter(row => row.after_value?.status !== 'resolved');
 }
 
 export async function getAdminAuditLog(limit = 100): Promise<AdminAuditEntry[]> {

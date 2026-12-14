@@ -1,3 +1,4 @@
+import { supabase } from './supabase';
 /**
  * openaiActivityImageService.ts
  * Cliente HTTP para /api/openai-generate-activity-image.
@@ -31,9 +32,11 @@ export class OpenAIActivityImageService {
     let responseData: any;
 
     try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token) throw new Error('Sessão necessária. Faça login novamente.');
       const response = await fetch(API_ENDPOINT, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({ prompt, mode }),
       });
 
