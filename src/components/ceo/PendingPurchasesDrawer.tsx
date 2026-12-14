@@ -7,6 +7,7 @@ import {
   type ReconcileResult,
 } from '../../services/ceoService';
 import type { AdminUser } from '../../types';
+import { supabase } from '../../services/supabase';
 
 interface Props {
   open: boolean;
@@ -30,6 +31,25 @@ export const PendingPurchasesDrawer: React.FC<Props> = ({
   const [reconcileReason, setReconcileReason] = useState('');
   const [reconcileError, setReconcileError] = useState('');
 
+  const [createTarget,setCreateTarget]=useState<KiwifyPurchaseRow|null>(null);
+  const [password,setPassword]=useState('');
+  const [confirmPassword,setConfirmPassword]=useState('');
+  const [creating,setCreating]=useState(false);
+  const [createError,setCreateError]=useState('');
+  const [createMessage,setCreateMessage]=useState('');
+  const closeCreate=()=>{if(!creating){setCreateTarget(null);setPassword('');setConfirmPassword('');setCreateError('');}};
+  const submitCreate=async()=>{
+    if(!createTarget||creating)return;
+    if(password.length<12||password.length>72||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)){setCreateError('Use 12 a 72 caracteres, incluindo maiúscula, minúscula e número.');return;}
+    if(password!==confirmPassword){setCreateError('As senhas não conferem.');return;}
+    setCreating(true);setCreateError('');
+    try{
+      const {data,error}=await supabase.functions.invoke('admin-create-paid-customer',{body:{purchaseId:createTarget.id,password}});
+      if(error||!data?.ok){let message='Não foi possível concluir. Confira se a conta já existe antes de repetir.';try{const ctx=(error as any)?.context;const body=ctx?await ctx.json():data;message=body?.error||message;}catch{}setCreateError(message);return;}
+      setCreateMessage(data.message);setCreateTarget(null);onReconcileSuccess?.([]);
+    }catch{setCreateError('Falha de comunicação. Verifique se a conta existe antes de repetir.');}
+    finally{setPassword('');setConfirmPassword('');setCreating(false);}
+  };
   if (!open) return null;
 
   const copyToClipboard = (text: string, key: string) => {
@@ -104,6 +124,7 @@ export const PendingPurchasesDrawer: React.FC<Props> = ({
           </div>
         </div>
 
+        {createMessage&&<div role="status" className="mx-4 mt-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-sm">{createMessage}</div>}
         {/* Reconcile results */}
         {reconcileResults !== null && (
           <div className="mx-4 mt-3 p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-700">
@@ -190,6 +211,9 @@ export const PendingPurchasesDrawer: React.FC<Props> = ({
                     </button>
                   </div>
 
+                  {adminUser?.role==='super_admin'&&p.plan_code&&(
+                    <button type="button" onClick={()=>{setCreateTarget(p);setPassword('');setConfirmPassword('');setCreateError('');setCreateMessage('');}} className="mt-3 w-full flex items-center justify-center gap-2 rounded-lg bg-[#1F4E5F] text-white px-3 py-2 text-sm font-semibold"><User size={15}/> Cadastrar cliente</button>
+                  )}
                   {/* Technical footer */}
                   {p.provider_order_id && (
                     <p className="mt-2 text-[10px] text-gray-300 font-mono">order: {p.provider_order_id}</p>
@@ -201,6 +225,20 @@ export const PendingPurchasesDrawer: React.FC<Props> = ({
         </div>
       </div>
 
+      {createTarget&&<div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4">
+        <section role="dialog" aria-modal="true" aria-label="Cadastrar cliente" className="w-full max-w-md rounded-xl bg-white text-gray-900 p-5 shadow-xl">
+          <h3 className="text-lg font-bold">Cadastrar cliente</h3>
+          <p className="mt-1 text-sm text-gray-600">Compra aprovada • Plano {createTarget.plan_code}. O restante do perfil será preenchido pela cliente.</p>
+          <label className="block mt-4 text-sm font-semibold">E-mail da compra<input readOnly value={createTarget.email} className="mt-1 block w-full rounded-lg border bg-gray-50 p-2"/></label>
+          <form onSubmit={e=>{e.preventDefault();void submitCreate();}}>
+            <label className="block mt-3 text-sm font-semibold">Senha temporária<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} disabled={creating} required className="mt-1 block w-full rounded-lg border p-2"/></label>
+            <label className="block mt-3 text-sm font-semibold">Confirmar senha<input type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} disabled={creating} required className="mt-1 block w-full rounded-lg border p-2"/></label>
+            <p className="mt-2 text-xs text-gray-600">Mínimo de 12 caracteres, maiúscula, minúscula e número. A troca será obrigatória no primeiro acesso.</p>
+            {createError&&<p role="alert" className="mt-3 text-sm text-red-600">{createError}</p>}
+            <div className="mt-5 flex flex-wrap justify-end gap-2"><button type="button" disabled={creating} onClick={closeCreate} className="rounded-lg border px-3 py-2">Cancelar</button><button type="submit" disabled={creating} className="rounded-lg bg-[#1F4E5F] text-white px-3 py-2 font-semibold">{creating?'Cadastrando...':'Cadastrar e liberar acesso'}</button></div>
+          </form>
+        </section>
+      </div>}
       {/* Reconcile confirmation modal */}
       {reconcileConfirm && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
