@@ -51,11 +51,11 @@ describe('C-1 · index.ts aceita e repassa images[] / pageNumbers[]', () => {
   });
 
   it('passa images e pageNumbers para generateGeminiJSON (task json/document)', () => {
-    expect(indexTs).toMatch(/generateGeminiJSON\(finalPrompt\.trim\(\),\s*img,\s*images,\s*pageNumbers\)/);
+    expect(indexTs).toMatch(/generateGeminiJSON\(finalPrompt\.trim\(\),\s*img,\s*images,\s*pageNumbers,\s*trackUsage\)/);
   });
 
   it('task text continua sem images (nada enviado hoje usa text + images)', () => {
-    expect(indexTs).toMatch(/generateGeminiText\(finalPrompt\.trim\(\),\s*img\)/);
+    expect(indexTs).toMatch(/generateGeminiText\(finalPrompt\.trim\(\),\s*img,\s*trackUsage\)/);
   });
 });
 

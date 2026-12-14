@@ -87,6 +87,10 @@ describe('A-1 · friendlyError — erros reais continuam reconhecidos', () => {
     expect(friendlyError('CONFIG_VERTEX_IMAGE: Imagen imagen-4.0 403: ...')).toBe(MSG_CFG_IMAGE);
   });
 
+  it('503 real do Gemini recebe mensagem específica', () => {
+    expect(friendlyError('Gemini 503: high demand')).toContain('sobrecarregado (503)');
+  });
+
   it('10. erro genérico → mensagem genérica', () => {
     expect(friendlyError('Gemini 500: Internal error encountered.')).toBe(MSG_GENERIC);
     expect(friendlyError('algo completamente inesperado')).toBe(MSG_GENERIC);
@@ -133,7 +137,6 @@ describe('GARDA · C-1 (multipágina) e créditos permanecem intactos', () => {
   const PROTECTED = [
     'supabase/functions/ai-gateway/_imagesValidation.ts',
     'supabase/functions/ai-gateway/_multiPageParts.ts',
-    'supabase/functions/ai-gateway/_vertex.ts',
     'supabase/functions/ai-gateway/_credits.ts',
     'supabase/functions/ai-gateway/_aiUtils.ts',
     'supabase/functions/ai-gateway/_usability.ts',
@@ -145,6 +148,13 @@ describe('GARDA · C-1 (multipágina) e créditos permanecem intactos', () => {
     expect(diff.trim()).toBe('');
   });
 
+  it('provider mantém o limite de três tentativas e só repete 503', () => {
+    const source = read('supabase/functions/ai-gateway/_vertex.ts');
+    expect(source).toContain('attempt<3');
+    expect(source).toContain('res.status!==503 || attempt===2');
+    expect(source).toContain('await usage?.(geminiUsage(');
+  });
+
   const indexTs = read('supabase/functions/ai-gateway/index.ts');
 
   it('bloco multipágina do cea6ab8 permaneceu: validação antes da reserva + repasse ao provider', () => {
@@ -152,7 +162,7 @@ describe('GARDA · C-1 (multipágina) e créditos permanecem intactos', () => {
     const reserveIdx = indexTs.indexOf("adminDb.rpc('begin_ai_financial_job'");
     expect(validateIdx).toBeGreaterThan(0);
     expect(validateIdx).toBeLessThan(reserveIdx);
-    expect(indexTs).toMatch(/generateGeminiJSON\(finalPrompt\.trim\(\),\s*img,\s*images,\s*pageNumbers\)/);
+    expect(indexTs).toMatch(/generateGeminiJSON\(finalPrompt\.trim\(\),\s*img,\s*images,\s*pageNumbers,\s*trackUsage\)/);
   });
 
   it('nenhuma função de crédito alterada: exatamente 1 reserve, 1 commit, releases derivados do operationId', () => {
