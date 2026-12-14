@@ -40,7 +40,7 @@ export const PendingPurchasesDrawer: React.FC<Props> = ({
   const closeCreate=()=>{if(!creating){setCreateTarget(null);setPassword('');setConfirmPassword('');setCreateError('');}};
   const submitCreate=async()=>{
     if(!createTarget||creating)return;
-    if(password.length<12||password.length>72||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)){setCreateError('Use 12 a 72 caracteres, incluindo maiúscula, minúscula e número.');return;}
+    if(password.length<8||password.length>12){setCreateError('Use de 8 a 12 caracteres.');return;}
     if(password!==confirmPassword){setCreateError('As senhas não conferem.');return;}
     setCreating(true);setCreateError('');
     try{
@@ -231,9 +231,9 @@ export const PendingPurchasesDrawer: React.FC<Props> = ({
           <p className="mt-1 text-sm text-gray-600">Compra aprovada • Plano {createTarget.plan_code}. O restante do perfil será preenchido pela cliente.</p>
           <label className="block mt-4 text-sm font-semibold">E-mail da compra<input readOnly value={createTarget.email} className="mt-1 block w-full rounded-lg border bg-gray-50 p-2"/></label>
           <form onSubmit={e=>{e.preventDefault();void submitCreate();}}>
-            <label className="block mt-3 text-sm font-semibold">Senha temporária<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} disabled={creating} required className="mt-1 block w-full rounded-lg border p-2"/></label>
-            <label className="block mt-3 text-sm font-semibold">Confirmar senha<input type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} disabled={creating} required className="mt-1 block w-full rounded-lg border p-2"/></label>
-            <p className="mt-2 text-xs text-gray-600">Mínimo de 12 caracteres, maiúscula, minúscula e número. A troca será obrigatória no primeiro acesso.</p>
+            <label className="block mt-3 text-sm font-semibold">Senha temporária<input type="password" autoComplete="new-password" minLength={8} maxLength={12} value={password} onChange={e=>setPassword(e.target.value)} disabled={creating} required className="mt-1 block w-full rounded-lg border p-2"/></label>
+            <label className="block mt-3 text-sm font-semibold">Confirmar senha<input type="password" autoComplete="new-password" minLength={8} maxLength={12} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} disabled={creating} required className="mt-1 block w-full rounded-lg border p-2"/></label>
+            <p className="mt-2 text-xs text-gray-600">Use de 8 a 12 caracteres. A troca será obrigatória no primeiro acesso.</p>
             {createError&&<p role="alert" className="mt-3 text-sm text-red-600">{createError}</p>}
             <div className="mt-5 flex flex-wrap justify-end gap-2"><button type="button" disabled={creating} onClick={closeCreate} className="rounded-lg border px-3 py-2">Cancelar</button><button type="submit" disabled={creating} className="rounded-lg bg-[#1F4E5F] text-white px-3 py-2 font-semibold">{creating?'Cadastrando...':'Cadastrar e liberar acesso'}</button></div>
           </form>
