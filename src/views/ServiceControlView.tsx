@@ -102,7 +102,7 @@ export const ServiceControlView: React.FC<Props> = ({ user, students, serviceRec
         <div className="flex justify-between items-center mb-8 print:hidden">
             <div>
                 <div className="inline-flex items-center gap-2 bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-xs font-bold mb-2">
-                    <CheckCircle size={12}/> Módulo Master
+                    <CheckCircle size={12}/> Disponível no PRO e Premium
                 </div>
                 <h1 className="text-2xl font-bold text-gray-800">Registro de Atendimento</h1>
                 <p className="text-gray-500">Registro diário de atendimentos clínicos e AEE com controle de presença.</p>

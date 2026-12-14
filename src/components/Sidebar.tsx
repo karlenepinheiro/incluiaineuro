@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo, BRAND } from './BrandLogo';
 
-import { User, PlanTier } from '../types';
+import { User, PlanTier, getPlanLimits } from '../types';
 import { waUrl } from '../config/contact';
 import { cn } from '@/src/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/src/components/ui/tooltip';
@@ -429,9 +429,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? <NavItem viewId="reports" icon={Brain} label="Perfil Cognitivo" iconColor="#8B5CF6" />
                 : <LockedNavItemPro icon={Brain} label="Perfil Cognitivo" />
               }
-              {isPremium
+              {getPlanLimits(user.plan).attendance_control
                 ? <NavItem viewId="service_control" icon={Activity} label="Registro de Atendimento" iconColor="#10B981" />
-                : <LockedNavItem icon={Activity} label="Registro de Atendimento" />
+                : <LockedNavItemPro icon={Activity} label="Registro de Atendimento" />
               }
               <NavItem viewId="fichas_historicos" icon={History} label="Fichas e Históricos" iconColor="#C69214" />
 

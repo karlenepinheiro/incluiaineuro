@@ -2107,7 +2107,10 @@ const App: React.FC = () => {
               />
             )}
 
-            {view === 'service_control' && (
+            {view === 'service_control' && !getPlanLimits(user.plan).attendance_control && (
+              <div className="max-w-2xl mx-auto p-8"><h1 className="text-xl font-bold">Registro de Atendimento</h1><p className="mt-2 text-gray-600">Disponível nos planos PRO e Premium.</p><button onClick={() => setView('subscription')} className="mt-4 rounded-lg bg-brand-600 px-4 py-2 text-white">Ver planos</button></div>
+            )}
+            {view === 'service_control' && getPlanLimits(user.plan).attendance_control && (
               <ServiceControlView
                 user={user}
                 students={students}

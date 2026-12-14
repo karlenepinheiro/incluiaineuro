@@ -172,7 +172,7 @@ export const PLAN_LIMITS = {
     watermark: false,
     charts: true,           // PRO tem relatório evolutivo
     uploads: true,          // PRO pode upload laudos
-    attendance_control: false, // PRO NÃO tem controle de atendimentos (MASTER only)
+    attendance_control: true,  // PRO e MASTER têm registro de atendimento
     support: 'Prioritário',
 
     // PRO: docs completos (sem "Atividade Adaptada" inteligente)

@@ -53,6 +53,7 @@ const PLANS_INFO = [
       'Documentos auditáveis SHA-256',
       'Exportação PDF profissional',
       'Relatórios prontos',
+      'Registro de Atendimento',
     ],
   },
   {
@@ -71,7 +72,6 @@ const PLANS_INFO = [
       `${SUBSCRIPTION_PLANS.MASTER.credits} créditos IA/mês`,
       'Análise de laudos com IA (exclusivo)',
       'Fichas complementares',
-      'Controle de atendimento',
       'Agendamento de atendimento',
       'Modelos personalizados',
       'Suporte prioritário',
