@@ -304,6 +304,14 @@ Deno.serve(async (req: Request) => {
     return data;
   };
 
+  const trackUsage = async (event: import('./_providerUsage.ts').ProviderUsage) => {
+    try {
+      const { error } = await adminDb.from('ai_provider_usage').insert({
+        ...event, tenant_id:tenantId, user_id:userId, operation_id:baseOperationId, operation:financial.code,
+      });
+      if(error) console.warn('[ai-gateway] provider telemetry unavailable');
+    } catch { console.warn('[ai-gateway] provider telemetry unavailable'); }
+  };
   const t0 = Date.now();
   let result: string;
   let parsedDocument: any = null;
@@ -313,20 +321,20 @@ Deno.serve(async (req: Request) => {
     const aiCall = async () => {
       if(body.pipeline) {
         return JSON.stringify(await runLabPipeline(financial.code,finalPrompt,imageBase64,body.pipeline,{
-          text:generateGeminiText,json:generateGeminiJSON,image:generateVertexImage,
+          text:(p,i)=>generateGeminiText(p,i,trackUsage),json:p=>generateGeminiJSON(p,undefined,undefined,undefined,trackUsage),image:p=>generateVertexImage(p,trackUsage),
         },validateAndRepair));
       }
       if (task === 'image') {
-        return await generateVertexImage(finalPrompt.trim());
+        return await generateVertexImage(finalPrompt.trim(),trackUsage);
       }
       const img = typeof imageBase64 === 'string' && imageBase64.length > 0 ? imageBase64 : undefined;
       if (task === 'json' || task === 'document') {
         // Leitura multipágina: `images` (já validado acima) tem precedência
         // sobre `imageBase64` — ver _vertex.ts/_multiPageParts.ts. Continua
         // sendo UMA chamada ao provider, um resultado, um commit.
-        return await generateGeminiJSON(finalPrompt.trim(), img, images, pageNumbers);
+        return await generateGeminiJSON(finalPrompt.trim(), img, images, pageNumbers,trackUsage);
       }
-      return await generateGeminiText(finalPrompt.trim(), img);
+      return await generateGeminiText(finalPrompt.trim(), img,trackUsage);
     };
 
     result = await callAIWithRetryAndTimeout(aiCall, 0, 90_000);
