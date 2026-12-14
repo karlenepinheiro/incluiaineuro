@@ -14,7 +14,7 @@ Deno.serve(async(req)=>{
   if(adminError||admin?.role!=='super_admin')return reply({error:'Apenas super_admin pode criar contas de compradores'},403);
   const body=await req.json().catch(()=>null);
   const purchaseId=body?.purchaseId; const password=body?.password;
-  if(typeof purchaseId!=='string'||!/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(purchaseId)||typeof password!=='string'||password.length<12||password.length>72||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password))return reply({error:'Informe uma senha temporária de 12 a 72 caracteres, com maiúscula, minúscula e número.'},400);
+  if(typeof purchaseId!=='string'||!/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(purchaseId)||typeof password!=='string'||password.length<8||password.length>12)return reply({error:'Informe uma senha temporária de 8 a 12 caracteres.'},400);
   const {data:p,error:purchaseError}=await db.from('kiwify_purchases').select('id,email,status,activated_at,tenant_id,provider_order_id,catalog_product_id,paid_at,plan_code,product_key').eq('id',purchaseId).maybeSingle();
   if(purchaseError||!p)return reply({error:'Compra não encontrada'},404);
   if(p.status!=='APPROVED'||p.activated_at||p.tenant_id||!p.catalog_product_id||!p.paid_at)return reply({error:'Compra não elegível. Confira o pagamento ou reconcilie a conta existente.'},409);
