@@ -14,6 +14,7 @@ import {
   User, UserActivityLog
 } from '../types';
 import { PasswordResetModal } from '../components/ceo/PasswordResetModal';
+import { getOpenProviderSecurityIncidents } from '../services/ceoService';
 import { BillingHealthCard } from '../components/ceo/BillingHealthCard';
 import { KiwifyStatusBanner } from '../components/ceo/KiwifyStatusBanner';
 import { PendingPurchasesDrawer } from '../components/ceo/PendingPurchasesDrawer';
@@ -3501,6 +3502,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
   const resolvedAdmin = resolveAdminUser(user);
   const [adminUser, setAdminUser] = useState<AdminUser | null>(resolvedAdmin);
   const [darkMode, setDarkMode] = useState(true); // dark por padrão para CEO
+  const [securityIncidentCount, setSecurityIncidentCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!adminUser) return;
+    let active = true;
+    getOpenProviderSecurityIncidents().then(rows => { if (active) setSecurityIncidentCount(rows.length); }).catch(() => { if (active) setSecurityIncidentCount(null); });
+    return () => { active = false; };
+  }, [adminUser?.id, activeTab]);
 
   if (!adminUser) {
     return (
@@ -3631,6 +3639,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
 
       {/* CONTENT */}
       <main className="flex-1 overflow-y-auto p-8">
+        {securityIncidentCount !== null && securityIncidentCount > 0 && (
+          <section role="alert" className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-red-400 bg-red-50 p-4 text-red-900 dark:bg-red-950 dark:text-red-100">
+            <AlertTriangle size={22} className="shrink-0" />
+            <div className="flex-1 min-w-[200px]">
+              <p className="font-bold">Alerta crítico de segurança — credencial de IA</p>
+              <p className="text-sm">{securityIncidentCount} incidente(s) pendente(s) de investigação ou rotação. Revise as chaves e o faturamento.</p>
+            </div>
+            <button type="button" onClick={() => setActiveTab('incident_center')} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-bold text-white">Ver incidente</button>
+          </section>
+        )}
         {activeTab === 'overview'      && <OverviewTab adminUser={adminUser} darkMode={darkMode} />}
         {activeTab === 'diagnostics'   && <HealthCenterTab onNavigate={setActiveTab} />}
         {activeTab === 'incident_center' && <AlertsIncidentCenterTab onNavigate={setActiveTab} />}
