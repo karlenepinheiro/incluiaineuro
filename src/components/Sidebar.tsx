@@ -431,7 +431,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }
               {getPlanLimits(user.plan).attendance_control
                 ? <NavItem viewId="service_control" icon={Activity} label="Registro de Atendimento" iconColor="#10B981" />
-                : <LockedNavItemPro icon={Activity} label="Registro de Atendimento" />}
+                : <LockedNavItemPro icon={Activity} label="Registro de Atendimento" />
               }
               <NavItem viewId="fichas_historicos" icon={History} label="Fichas e Históricos" iconColor="#C69214" />
 
