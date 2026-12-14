@@ -85,7 +85,7 @@ const DEFAULTS = {
     free_features: ['Até 5 alunos', '60 créditos IA/mês', 'PEI e PAEE básico', 'Protocolo de Aprendizagem', 'Exportação PDF'],
     pro_full_price: 79, pro_discount_price: 79, pro_annual_price: 59,
     pro_tagline: 'Para professores e especialistas',
-    pro_features: ['Até 30 alunos', '500 créditos IA/mês', 'PEI, PAEE, PDI completos', 'Protocolo de Aprendizagem', 'Estudo de Caso', 'Histórico do aluno', 'Suporte padrão'],
+    pro_features: ['Até 30 alunos', '500 créditos IA/mês', 'PEI, PAEE, PDI completos', 'Protocolo de Aprendizagem', 'Estudo de Caso', 'Histórico do aluno', 'Registro de Atendimento', 'Suporte padrão'],
     premium_full_price: 147, premium_discount_price: 147, premium_annual_price: 99,
     premium_tagline: 'Para escolas e clínicas',
     premium_features: ['Alunos ilimitados', '700 créditos IA/mês', 'Tudo do plano Pro', 'Fichas complementares avançadas', 'Análise de laudos com IA', 'Relatórios evolutivos completos', 'Prioridade em novos recursos'],
