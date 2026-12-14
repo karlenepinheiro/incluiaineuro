@@ -14,6 +14,7 @@ import {
   User, UserActivityLog
 } from '../types';
 import { PasswordResetModal } from '../components/ceo/PasswordResetModal';
+import { ContractAcceptancesTab } from '../components/ceo/tabs/ContractAcceptancesTab';
 import { AiUsageTab } from '../components/ceo/tabs/AiUsageTab';
 import { getOpenProviderSecurityIncidents } from '../services/ceoService';
 import { BillingHealthCard } from '../components/ceo/BillingHealthCard';
@@ -54,7 +55,7 @@ import { CouponsTab } from '../components/ceo/tabs/CouponsTab';
 // TYPES
 // ============================================================================
 
-type Tab = 'overview' | 'diagnostics' | 'incident_center' | 'pricing_ai' | 'ai_usage' | 'billing_kiwify' | 'accounts_admin' | 'plans' | 'subscribers' | 'monitoring' | 'credits' | 'landing' | 'kiwify' | 'coupons' | 'test_accounts' | 'admins' | 'user_logs' | 'logs';
+type Tab = 'overview' | 'diagnostics' | 'incident_center' | 'pricing_ai' | 'ai_usage' | 'contract_acceptances' | 'billing_kiwify' | 'accounts_admin' | 'plans' | 'subscribers' | 'monitoring' | 'credits' | 'landing' | 'kiwify' | 'coupons' | 'test_accounts' | 'admins' | 'user_logs' | 'logs';
 
 
 // ============================================================================
@@ -3529,6 +3530,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
     { id: 'overview',      label: 'Visão Geral',      icon: PieChart,    roles: ['super_admin', 'financeiro', 'operacional', 'comercial', 'suporte', 'auditoria', 'viewer'] },
     { id: 'diagnostics',   label: 'Diagnóstico',       icon: Activity,    roles: ['super_admin', 'financeiro', 'operacional', 'suporte', 'auditoria', 'viewer'] },
     { id: 'incident_center', label: 'Alertas & Incidentes', icon: AlertTriangle, roles: ['super_admin', 'financeiro', 'operacional', 'suporte', 'auditoria', 'viewer'] },
+    { id: 'contract_acceptances', label: 'Termos e Aceites', icon: Lock, roles: ['super_admin', 'financeiro', 'auditoria'] },
     { id: 'ai_usage', label: 'Consumo de IA', icon: Brain, roles: ['super_admin', 'financeiro', 'auditoria'] },
     { id: 'pricing_ai',    label: 'Planos & Custos',   icon: DollarSign,  roles: ['super_admin', 'financeiro', 'operacional', 'comercial', 'auditoria', 'viewer'] },
     { id: 'billing_kiwify', label: 'Billing & Kiwify', icon: CreditCard,  roles: ['super_admin', 'financeiro', 'operacional', 'comercial', 'suporte', 'auditoria', 'viewer'] },
@@ -3654,6 +3656,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
         {activeTab === 'overview'      && <OverviewTab adminUser={adminUser} darkMode={darkMode} />}
         {activeTab === 'diagnostics'   && <HealthCenterTab onNavigate={setActiveTab} />}
         {activeTab === 'incident_center' && <AlertsIncidentCenterTab onNavigate={setActiveTab} />}
+        {activeTab === 'contract_acceptances' && <ContractAcceptancesTab />}
         {activeTab === 'ai_usage' && <AiUsageTab />}
         {activeTab === 'pricing_ai'    && <PricingAiAdminTab />}
         {activeTab === 'billing_kiwify' && <BillingKiwifyReconciliationTab adminUser={adminUser} />}

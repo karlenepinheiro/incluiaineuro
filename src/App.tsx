@@ -57,6 +57,7 @@ import { ShieldCheck, Menu, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { ReferralService } from './services/referralService';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LGPDModal } from './components/LGPDModal';
+import { getPendingContractNotice, acceptContractNotice, type ContractNotice } from './services/contractNoticeService';
 import { ExpiredPlanBanner } from './components/ExpiredPlanBanner';
 import { PaymentService } from './services/paymentService';
 import { shouldShowExpiredBanner, getActiveSubscription, type ActiveSubscriptionInfo } from './services/subscriptionService';
@@ -519,6 +520,22 @@ const App: React.FC = () => {
   const [tenantSummary, setTenantSummary] = useState<any | null>(null);
   const [effectivePlans, setEffectivePlans] = useState<any[]>([]);
   const [activeSubscription, setActiveSubscription] = useState<ActiveSubscriptionInfo | null>(null);
+  const [contractState,setContractState]=useState<{owner:string;notice:ContractNotice|null}|null>(null);
+  const contractEligible=isAuthenticated && !DEMO_MODE && !user.isAdmin && !user.isInternal && user.plan!==PlanTier.FREE;
+  const contractNotice=contractEligible && contractState?.owner===user.id ? contractState.notice : null;
+  const waitingForContract=contractEligible && contractState?.owner!==user.id;
+  useEffect(()=>{
+    let live=true;
+    if(!contractEligible){setContractState(null);return;}
+    getPendingContractNotice().then(notice=>{if(live)setContractState({owner:user.id,notice});},()=>{if(live)setContractState({owner:user.id,notice:null});});
+    return()=>{live=false;};
+  },[contractEligible,user.id,user.plan,activeSubscription?.currentPeriodEnd]);
+  const dismissContract=()=>setContractState({owner:user.id,notice:null});
+  const handleContractAccept=async()=>{
+    if(!contractNotice)return;
+    await acceptContractNotice(contractNotice);
+    dismissContract();
+  };
 
   // planCode: código canônico do banco (FREE | PRO | MASTER)
   const planCode = useMemo(() => {
@@ -954,13 +971,16 @@ const App: React.FC = () => {
   };
 
   const handleLGPDAccept = async () => {
-    try { await databaseService.acceptLGPD(user.id, { termVersion: CURRENT_LGPD_TERMS_VERSION }); } catch {}
+    if (!DEMO_MODE) {
+      const {data,error}=await supabase.from('users').update({lgpd_accepted:true,lgpd_accepted_at:new Date().toISOString(),lgpd_term_version:CURRENT_LGPD_TERMS_VERSION}).eq('id',user.id).select('id').single();
+      if(error||!data)throw new Error('Não foi possível salvar o aceite de privacidade. Tente novamente.');
+    } else { await databaseService.acceptLGPD(user.id, { termVersion: CURRENT_LGPD_TERMS_VERSION }); }
     setUser(prev => ({
       ...prev,
-      lgpdConsent: { accepted: true, acceptedAt: new Date().toISOString(), ipAddress: '127.0.0.1', termVersion: CURRENT_LGPD_TERMS_VERSION },
+      lgpdConsent: { accepted: true, acceptedAt: new Date().toISOString(), ipAddress: '', termVersion: CURRENT_LGPD_TERMS_VERSION },
     }));
     setShowLGPD(false);
-    setView('settings');
+    if (!user.isAdmin && String(user.role ?? '').toUpperCase() !== 'CEO') setView('settings');
   };
 
   const handleLogout = async () => {
@@ -970,6 +990,8 @@ const App: React.FC = () => {
     // por outra professora que use o mesmo navegador depois.
     clearGoogleDriveSession();
     setIsAuthenticated(false);
+    setShowLGPD(false);
+    setContractState(null);
     window.history.replaceState({}, '', '/');
     setView('landing');
     setUser(MOCK_USER);
@@ -1715,7 +1737,14 @@ const App: React.FC = () => {
 
   return (
     <ErrorBoundary>
-      {showLGPD && <LGPDModal onAccept={handleLGPDAccept} />}
+      {!waitingForContract && (showLGPD || contractNotice) && <LGPDModal
+        key={user.id+':'+(contractNotice?.purchase_id??'privacy')}
+        requiresPrivacy={showLGPD}
+        contract={contractNotice}
+        onAccept={handleLGPDAccept}
+        onAcceptContract={handleContractAccept}
+        onDismissContract={dismissContract}
+      />}
 
       <div className={`${view === 'incluilab' || view === 'incluilab_library' ? 'h-screen overflow-hidden' : 'min-h-screen'} flex bg-[#f8fafc] font-sans print:bg-white relative`}>
         {isSidebarOpen && (
