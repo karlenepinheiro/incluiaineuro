@@ -36,7 +36,7 @@ Deno.serve(async(req)=>{
   const {error:auditError}=await db.from('admin_audit_log').insert({admin_name:caller.email,admin_email:caller.email,admin_role:admin.role,action_type:'manual_paid_customer_create',target_type:'kiwify_purchase',target_id:p.id,target_name:email,description:'Conta de comprador criada com senha temporária e troca obrigatória.',after_value:{user_id:uid,tenant_id:profile.tenant_id,plan:p.plan_code}});
   if(auditError)return reply({error:'Conta criada, mas auditoria não confirmada. Não repita o cadastro; use suporte.',partial:true},500);
   // Reutiliza o procedimento transacional e idempotente de uma compra já aprovada.
-  const {data:activated,error:activationError}=await db.rpc('process_verified_kiwify_event',{p_order_id:p.provider_order_id,p_event:'paid',p_email:email,p_product_id:p.catalog_product_id,p_paid_at:p.paid_at});
+  const {data:activated,error:activationError}=await db.rpc('activate_admin_created_customer',{p_purchase_id:p.id,p_user_id:uid,p_admin_id:caller.id});
   const {data:finalPurchase,error:finalError}=await db.from('kiwify_purchases').select('activated_at,tenant_id').eq('id',p.id).maybeSingle();
   if(activationError||finalError||!activated?.ok||!finalPurchase?.activated_at||finalPurchase.tenant_id!==profile.tenant_id)return reply({ok:true,activated:false,message:'Conta criada com troca de senha obrigatória. A compra ainda precisa ser conciliada; não crie outra conta.'});
   return reply({ok:true,activated:true,message:'Conta criada e compra vinculada. A cliente deve trocar a senha no primeiro acesso.'});
