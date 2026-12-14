@@ -42,6 +42,7 @@ export function friendlyError(raw: string): string {
   if (raw.includes('UNUSABLE_RESULT')) return 'Nao foi possivel identificar dados utilizaveis no documento. Nenhum credito foi consumido.';
 
   const parseOffset = looksLikeParseOffset(raw);
+  if (!parseOffset && /\bGemini\s+503\b/i.test(raw)) return 'O modelo de IA está temporariamente sobrecarregado (503). Tente somente o documento que falhou.';
 
   if (!parseOffset && (raw.includes('429') || raw.includes('QUOTA'))) {
     return 'Limite de uso da IA atingido. Aguarde alguns instantes.';

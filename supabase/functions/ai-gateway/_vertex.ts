@@ -10,6 +10,7 @@
 // ─── Tipos internos ───────────────────────────────────────────────────────────
 
 import { buildGeminiMultiImageParts, type GeminiPart } from './_multiPageParts.ts';
+import { geminiUsage, vertexUsage, type UsageSink } from './_providerUsage.ts';
 
 // ─── Utilidades ───────────────────────────────────────────────────────────────
 
@@ -31,9 +32,31 @@ export function cleanJsonString(raw: string): string {
 const GEMINI_MODEL   = 'gemini-2.5-flash';
 const GEMINI_BASE    = 'https://generativelanguage.googleapis.com/v1beta/models';
 
+// Retry only explicit provider 503 responses, within the same financial operation.
+// Do not retry timeouts (the provider may already have processed the request).
+async function geminiRequest(apiKey:string, body:unknown, usage?:UsageSink):Promise<any> {
+  const deadline=Date.now()+80_000;
+  for (let attempt=0; attempt<3; attempt++) {
+    const remaining=deadline-Date.now();
+    if(remaining<=0) throw new Error('TIMEOUT_EXCEEDED');
+    const res=await fetchWithTimeout(`${GEMINI_BASE}/${GEMINI_MODEL}:generateContent`,{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
+      body:JSON.stringify(body),
+    },remaining);
+    const json=await res.json().catch(()=>({}));
+    await usage?.(geminiUsage(GEMINI_MODEL,res.status,json.usageMetadata));
+    if(res.ok) return json;
+    const providerMessage=String(json?.error?.message || res.statusText);
+    if(res.status!==503 || attempt===2) throw new Error(`Gemini ${res.status}: ${providerMessage}`);
+    await new Promise(resolve=>setTimeout(resolve,1000*(attempt+1)));
+  }
+  throw new Error('Gemini 503: indisponibilidade temporaria');
+}
+
 export async function generateGeminiText(
   prompt: string,
   imageBase64?: string,
+  usage?: UsageSink,
 ): Promise<string> {
   const apiKey = Deno.env.get('GEMINI_API_KEY');
   if (!apiKey) throw new Error('CONFIG_GEMINI');
@@ -47,19 +70,7 @@ export async function generateGeminiText(
     parts.push({ inlineData: { mimeType, data } });
   }
 
-  const url = `${GEMINI_BASE}/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
-  const res = await fetchWithTimeout(url, {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify({ contents: [{ parts }] }),
-  }, 90_000);
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(`Gemini ${res.status}: ${(err as any)?.error?.message || res.statusText}`);
-  }
-
-  const json = await res.json();
+  const json = await geminiRequest(apiKey, { contents: [{ parts }] }, usage);
   const text: string = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
   if (!text) throw new Error('CONFIG_GEMINI');
   return text;
@@ -87,11 +98,11 @@ export async function generateGeminiJSON(
   imageBase64?: string,
   images?: string[],
   pageNumbers?: number[],
+  usage?: UsageSink,
 ): Promise<string> {
   const apiKey = Deno.env.get('GEMINI_API_KEY');
   if (!apiKey) throw new Error('CONFIG_GEMINI');
 
-  const url = `${GEMINI_BASE}/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
   const allImages = images && images.length > 0 ? images : (imageBase64 ? [imageBase64] : []);
   const parts: GeminiPart[] = [{ text: prompt }, ...buildGeminiMultiImageParts(allImages, pageNumbers)];
 
@@ -100,18 +111,7 @@ export async function generateGeminiJSON(
     const body: Record<string, unknown> = { contents: [{ parts }] };
     if (jsonMode) body.generationConfig = { responseMimeType: 'application/json' };
 
-    const res = await fetchWithTimeout(url, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify(body),
-    }, 90_000);
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(`Gemini ${res.status}: ${(err as any)?.error?.message || res.statusText}`);
-    }
-
-    const json = await res.json();
+    const json = await geminiRequest(apiKey, body, usage);
     const raw: string = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
     if (raw) return cleanJsonString(raw);
   }
@@ -123,7 +123,7 @@ export async function generateGeminiJSON(
 
 const IMAGEN_MODELS = ['imagen-4.0-generate-001', 'imagen-4.0-fast-generate-001'];
 
-export async function generateVertexImage(prompt: string): Promise<string> {
+export async function generateVertexImage(prompt: string, usage?: UsageSink): Promise<string> {
   const saJson    = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_JSON');
   const projectId = Deno.env.get('GOOGLE_PROJECT_ID');
   const location  = Deno.env.get('GOOGLE_LOCATION') || 'us-central1';
@@ -149,6 +149,7 @@ export async function generateVertexImage(prompt: string): Promise<string> {
       }, 25_000);
 
       if (!res.ok) {
+        await usage?.(vertexUsage(model,res.status,null));
         const err = await res.json().catch(() => ({}));
         const msg = `Imagen ${model} ${res.status}: ${JSON.stringify((err as any)?.error || err)}`;
         errors.push(msg);
@@ -159,6 +160,7 @@ export async function generateVertexImage(prompt: string): Promise<string> {
 
       const data  = await res.json();
       const b64   = data.predictions?.[0]?.bytesBase64Encoded;
+      await usage?.(vertexUsage(model,res.status,b64 ? 1 : 0));
       if (!b64) { errors.push(`${model}: resposta sem bytes`); continue; }
 
       return `data:image/png;base64,${b64}`;
