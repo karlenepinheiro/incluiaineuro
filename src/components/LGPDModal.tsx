@@ -8,9 +8,11 @@ interface Props {
   contract?: ContractNotice | null;
   onAcceptContract?: () => Promise<void>;
   onDismissContract?: () => void;
+  simulation?: boolean;
+  onCloseSimulation?: () => void;
 }
 
-export const LGPDModal: React.FC<Props> = ({ onAccept, requiresPrivacy=true, contract, onAcceptContract, onDismissContract }) => {
+export const LGPDModal: React.FC<Props> = ({ onAccept, requiresPrivacy=true, contract, onAcceptContract, onDismissContract, simulation=false, onCloseSimulation }) => {
   const [privacyChecked,setPrivacyChecked]=useState(false);
   const [contractChecked,setContractChecked]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -19,6 +21,7 @@ export const LGPDModal: React.FC<Props> = ({ onAccept, requiresPrivacy=true, con
     if(busy||(requiresPrivacy&&!privacyChecked)||(confirmContract&&!contractChecked))return;
     setBusy(true);setError('');
     try{
+      if(simulation){ if(confirmContract && contract) await onAcceptContract?.(); if(requiresPrivacy)await onAccept(); if(contract&&!confirmContract)onDismissContract?.(); return; }
       if(confirmContract && contract) await onAcceptContract?.();
       if(requiresPrivacy)await onAccept();
       if(contract&&!confirmContract)onDismissContract?.();
@@ -27,7 +30,7 @@ export const LGPDModal: React.FC<Props> = ({ onAccept, requiresPrivacy=true, con
   };
   return (
     <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full flex flex-col max-h-[90vh] overflow-hidden animate-fade-in-up">
+      <div role="dialog" aria-modal="true" aria-label={simulation ? "Simulação da contratação" : "Privacidade e sua assinatura"} className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full flex flex-col max-h-[90vh] overflow-hidden animate-fade-in-up">
         
         <div className="p-6 border-b border-gray-100 bg-gray-50 flex items-center gap-3">
            <div className="bg-brand-100 p-2 rounded-lg text-brand-600">
@@ -39,6 +42,7 @@ export const LGPDModal: React.FC<Props> = ({ onAccept, requiresPrivacy=true, con
            </div>
         </div>
 
+        {simulation&&<div className="flex items-center justify-between gap-2 bg-amber-100 px-4 py-2 text-sm text-amber-900"><strong>SIMULAÇÃO — sem cobrança e sem aceite real</strong><button type="button" className="underline" onClick={onCloseSimulation}>Fechar</button></div>}
         <div className="p-8 overflow-y-auto text-sm text-gray-600 space-y-4 leading-relaxed">
             {requiresPrivacy&&<>
             <p>
